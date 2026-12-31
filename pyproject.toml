@@ -1,0 +1,26 @@
+[project]
+name = "heartheartart-timeline"
+version = "0.1.0"
+description = "Open social timelines in a shared Chrome profile"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "boto3>=1.45.11",
+    "discord-py>=2.7.1",
+    "fastapi>=0.170.8",
+    "patchright>=1.66.1",
+    "pillow>=13.0.0",
+    "uvicorn>=0.58.0",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.4",
+]
