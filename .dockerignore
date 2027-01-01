@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/heartheartart_timeline/
+!src/heartheartart_timeline/**/*.py
+!frontend/
+!frontend/package*.json
+!frontend/next.config.ts
+!frontend/tsconfig.json
+!frontend/src/**
+!frontend/public/**
+!Gymbagfile

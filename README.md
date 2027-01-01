@@ -55,24 +55,37 @@ Downloads are saved locally and indexed after each site's download. Run
 or resume an interrupted sync. Keep data/artworks/heartheartart.sqlite3 with the images.
 It records Discord message IDs, reviewer IDs and final decisions.
 
-For an optional S3-compatible mirror set HHA_STORAGE_BUCKET, AWS_ACCESS_KEY_ID,
-AWS_SECRET_ACCESS_KEY and AWS_DEFAULT_REGION. Set HHA_STORAGE_ENDPOINT_URL for
-non-AWS providers. Use a private bucket. Run the catalog command before
+Set `STORAGE_BACKEND=local` to keep all files on disk even when R2 keys are set.
+For Cloudflare R2 set `STORAGE_BACKEND=r2`, `R2_BUCKET_NAME`, `R2_ENDPOINT_URL`,
+`R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. Use a private bucket. Run the catalog command before
 switching readers to object storage. All risk levels are mirrored. Reads
 use the configured bucket, and local files remain available on disk.
 
-Gemini LOW and MEDIUM results wait for human review. Set HHA_DISCORD_BOT_TOKEN,
+Gemini LOW and MEDIUM results wait for human review. Set DISCORD_BOT_TOKEN,
 HHA_DISCORD_REVIEW_CHANNEL_ID and HHA_DISCORD_REVIEWER_IDS (comma-separated numeric
 user IDs). Invite the bot to a private review channel with View Channel,
-Send Messages and Attach Files permissions. Start one worker in its own shell.
+Send Messages, Attach Files, Read Message History and Add Reactions permissions.
+Restrict the channel to reviewers because removal requests include personal
+contact information. Start one worker in its own shell.
 
 ```sh
 uv run python -m heartheartart_timeline.bot
 ```
 
-The bot checks the queue every 20 seconds and sends spoiler previews.
-Approve publishes the image and Reject keeps it private. The first authorized
-decision wins. Without the bot, queued images stay private. Unflagged and
+The bot checks both queues every 20 seconds. Only configured reviewers in
+the review channel can decide. The first authorized reaction wins.
+
+| Review | ✅ | ❌ |
+| --- | --- | --- |
+| Image with spoiler preview | Publish artwork | Keep artwork private |
+| DMCA with request.txt | Hide linked artwork | Leave visibility unchanged |
+
+The bot removes attachments from the message after a decision. Request details
+and decisions remain in SQLite. Approved removals exclude the artwork from
+the timeline and image API while retaining the file. Requests with no matching
+artwork ID or image URL require manual follow-up if approved.
+
+Without the bot, requests stay queued and queued images stay private. Unflagged and
 Gemini SAFE images publish automatically. NSFW and pending images stay hidden.
 Without a Gemini key, locally flagged images stay pending.
 
@@ -82,26 +95,54 @@ Without a Gemini key, locally flagged images stay pending.
 uv run uvicorn heartheartart_timeline.api:app --factory --host 127.0.0.1
 ```
 
-GET /api/timeline?limit=100&offset=0 returns newest downloads first (maximum
-500 per page). GET /api/images/{image_id} returns a published PNG or 404.
+GET /timeline?limit=100&offset=0 returns newest downloads first (maximum
+500 per page). GET /images/{image_id} returns a published PNG or 404.
 See http://127.0.0.1:8000/docs. The read API has no authentication. Keep it
 local, especially when downloading from private conversations. Never serve
 the downloads directory directly.
 
 In a separate terminal run `cd frontend`, `npm ci`, then
-`NEXT_PUBLIC_HHA_TIMELINE_URL=/api/timeline npm run dev` to preview the latest page
+`npm run dev` to preview the latest page
 at http://127.0.0.1:3000.
-The default frontend feed stays unchanged. The feed uses download time,
+The development server strips the public /api prefix. The feed uses download time,
 blank credits and local image links because the scraper lacks post metadata.
 The frontend's AI flag defaults to false and does not certify provenance.
 
+## Docker Compose
+
+The site name in `Gymbagfile` is `heartheart.art`. Point the site's DNS
+to the host and allow inbound TCP ports 80 and 443 for automatic HTTPS.
+Run `docker compose up --build -d` from the repository root. Compose reads
+`.env` automatically. See `.env.example` for the available keys.
+
+Gymbag serves the frontend at / and strips /api from requests to FastAPI.
+The browser reads /api/timeline and /api/images/{image_id}. POST /api/dmca
+queues removal requests locally and returns a reference ID.
+Gymbag's site-wide `verify 3` challenges AI crawlers and suspicious clients
+on all routes, including /api. Only Gymbag publishes ports. Keep the
+`gymbag-certs` volume across restarts to preserve certificates and state.
+
+Run interactive Chrome on the host with `uv run --env-file .env main.py`.
+Compose shares `data/artworks` with the host. For legacy downloads, set
+`HHA_ARTWORK_DIR=./downloads` in .env for Compose. Index existing files with
+`docker compose run --rm api python -m heartheartart_timeline.catalog`.
+The catalog uses SQLite. The reserved `POSTGRES_*` keys have no effect.
+
+After configuring the three Discord settings above, start the optional bot
+with `docker compose --profile review up --build`. Stop the stack with
+`docker compose --profile review down`.
+
+GitHub Actions runs both test suites, builds the backend and web images,
+and checks the homepage and proxied timeline on pushes, pull requests and
+manual runs. Images stay on the runner.
+
 ## Upgrading configuration
 
-Export the variables in .env.example as needed. Python reads the process
-environment. HHA_ names take priority over the previous unprefixed names,
-including S3_BUCKET and S3_ENDPOINT_URL for storage. AWS SDK variables
-retain their standard names. The frontend accepts NEXT_PUBLIC_TIMELINE_URL
-as a fallback.
+For host commands, export variables or use `uv run --env-file .env`.
+`DISCORD_BOT_TOKEN` takes priority over `HHA_DISCORD_BOT_TOKEN`.
+Host processes still support legacy S3 configuration with HHA_STORAGE_BUCKET
+and HHA_STORAGE_ENDPOINT_URL (or S3_BUCKET and S3_ENDPOINT_URL) and AWS SDK
+credentials when STORAGE_BACKEND and R2 settings are absent.
 
 Existing downloads/ and .profile/ directories take precedence over new
 paths. Stop old processes and back up the database before upgrading.

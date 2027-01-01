@@ -1,0 +1,13 @@
+heartheart.art {
+    verify 3
+    header X-Robots-Tag "noai, noimageai"
+    header TDM-Reservation 1
+
+    redir /api /api/ 308
+    handle_path /api/* {
+        reverse_proxy http://api:8000
+    }
+
+    root /app/public
+    file_server
+}
