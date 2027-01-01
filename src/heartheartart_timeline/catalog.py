@@ -5,11 +5,15 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .settings import artwork_root, setting
 from .schema import migrate_schema
+from .settings import artwork_root
 from .storage import Storage, configured
+from .storage.objects import ObjectStorage
 
-VISIBLE = "moderation_status = 'approved'"
+VISIBLE = """moderation_status = 'approved' AND NOT EXISTS (
+    SELECT 1 FROM removal_requests
+    WHERE artwork_id = artworks.id AND status = 'approved'
+)"""
 
 
 class ArtworkCatalog:
@@ -93,6 +97,14 @@ class ArtworkCatalog:
                     ),
                 )
 
+    def open_message_ids(self) -> set[int]:
+        with self.connect() as db:
+            rows = db.execute("""SELECT discord_message_id FROM artworks
+                WHERE moderation_status='waiting' AND discord_message_id IS NOT NULL
+                UNION SELECT discord_message_id FROM removal_requests
+                WHERE status='waiting' AND discord_message_id IS NOT NULL""")
+            return {row[0] for row in rows}
+
     def pending_reviews(self):
         with self.connect() as db:
             return db.execute("""SELECT * FROM artworks WHERE moderation_status='waiting'
@@ -121,6 +133,34 @@ class ArtworkCatalog:
                 ).rowcount
             )
 
+    def pending_removals(self):
+        with self.connect() as db:
+            return db.execute("""SELECT * FROM removal_requests
+                WHERE status='waiting' AND discord_message_id IS NULL
+                ORDER BY created_at LIMIT 20""").fetchall()
+
+    def dispatch_removal(self, request_id: str, message_id: int):
+        with self.connect() as db:
+            db.execute(
+                """UPDATE removal_requests SET discord_message_id=?
+                   WHERE id=? AND discord_message_id IS NULL""",
+                (message_id, request_id),
+            )
+
+    def decide_removal(self, message_id: int, reviewer_id: int, approve: bool):
+        with self.connect() as db:
+            return db.execute(
+                """UPDATE removal_requests SET status=?, reviewer_discord_id=?, decided_at=?
+                   WHERE discord_message_id=? AND status='waiting'
+                   RETURNING id, artwork_id""",
+                (
+                    "approved" if approve else "rejected",
+                    reviewer_id,
+                    datetime.now(UTC).isoformat(),
+                    message_id,
+                ),
+            ).fetchone()
+
     def published_artworks(
         self, limit: int, offset: int, artwork_id: str | None = None
     ):
@@ -134,7 +174,8 @@ class ArtworkCatalog:
 
 def open_catalog() -> ArtworkCatalog:
     root = artwork_root()
-    return ArtworkCatalog(root, configured(root), bool(setting("STORAGE_BUCKET")))
+    storage = configured(root)
+    return ArtworkCatalog(root, storage, isinstance(storage, ObjectStorage))
 
 
 if __name__ == "__main__":

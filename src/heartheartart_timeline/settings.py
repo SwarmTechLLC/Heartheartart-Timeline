@@ -1,16 +1,25 @@
 import os
 from pathlib import Path
 
+_ENV_NAMES = {
+    "DISCORD_BOT_TOKEN": "DISCORD_BOT_TOKEN",
+    "STORAGE_BACKEND": "STORAGE_BACKEND",
+    "STORAGE_BUCKET": "R2_BUCKET_NAME",
+    "STORAGE_ENDPOINT_URL": "R2_ENDPOINT_URL",
+}
+
 
 def setting(name: str) -> str:
     legacy = name.replace("STORAGE_", "S3_")
-    return os.getenv(f"HHA_{name}", os.getenv(legacy, ""))
+    fallback = os.getenv(f"HHA_{name}", os.getenv(legacy, ""))
+    return os.getenv(_ENV_NAMES[name], fallback) if name in _ENV_NAMES else fallback
 
 
 def required_setting(name: str) -> str:
     value = setting(name)
     if not value:
-        raise SystemExit(f"Set HHA_{name} before starting the bot.")
+        key = _ENV_NAMES.get(name, f"HHA_{name}")
+        raise SystemExit(f"Set {key} before starting the bot.")
     return value
 
 
