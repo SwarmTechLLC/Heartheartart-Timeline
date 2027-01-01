@@ -8,7 +8,7 @@ const timeline = JSON.parse(readFileSync(new URL('../timeline-sample.json', impo
 const [first, second] = timeline.entries
 
 test('the browser fetches the feed directly, reuses unchanged snapshots and forwards cancellation', async t => {
-  assert.equal(TIMELINE_URL, 'https://fanart.xiaoyuan151.top/timeline.json')
+  assert.equal(TIMELINE_URL, '/api/timeline')
   const controller = new AbortController()
   const request = t.mock.method(globalThis, 'fetch', async () => Response.json({
     ...timeline, entries: [second, { ...first, ai_generated: true }, first],

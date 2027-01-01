@@ -64,12 +64,12 @@ function EmailFallback({ fields, details, failed }: { fields: DmcaPayload, detai
 
 type Submission = { state: 'idle' | 'submitting' } | { state: 'success', id?: string } | { state: 'error', error?: string }
 
-async function submitRequest(payload: DmcaPayload): Promise<Submission> {
+async function submitRequest(payload: DmcaPayload, artworkId?: string): Promise<Submission> {
   try {
     const response = await fetch(DMCA_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, artwork_id: artworkId }),
     })
     const result = await response.json()
     if (response.ok && result?.ok === true) {
@@ -130,7 +130,7 @@ export function RemovalDialog({ entry, close }: { entry?: TimelineEntry, close: 
     }
     inFlight.current = true
     setSubmission({ state: 'submitting' })
-    setSubmission(await submitRequest(payload))
+    setSubmission(await submitRequest(payload, entry?.id))
     inFlight.current = false
   }
 

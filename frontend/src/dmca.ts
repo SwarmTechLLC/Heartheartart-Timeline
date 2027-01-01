@@ -1,4 +1,4 @@
-export const DMCA_ENDPOINT = 'https://fanart.xiaoyuan151.top/api/dmca'
+export const DMCA_ENDPOINT = '/api/dmca'
 
 export const limits = { name: 4000, email: 4000, work_url: 4000, statement: 20000 }
 export type Field = keyof typeof limits

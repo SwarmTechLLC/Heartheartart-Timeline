@@ -11,9 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open [the development site](http://127.0.0.1:3000). To use the [local Python API](../README.md#local-timeline), start it on port 8000 and run `NEXT_PUBLIC_HHA_TIMELINE_URL=/api/timeline npm run dev`. The development server proxies `/api/` requests to that API. Static builds have no proxy. Next.js embeds any `NEXT_PUBLIC_HHA_TIMELINE_URL` override at build time.
+Start the [local Python API](../README.md#local-timeline) on port 8000 and open [the development site](http://127.0.0.1:3000). The development server strips `/api/` when forwarding requests to FastAPI.
 
-By default, the browser fetches [the latest timeline](https://fanart.xiaoyuan151.top/timeline.json) directly, validates the response, and sorts the artwork. The feed must allow cross-origin requests from the site. If the first request fails, visitors can retry. Tests use `timeline-sample.json` as a local fixture.
+The browser fetches `/api/timeline` on the current origin, validates the response, and sorts the artwork. If the first request fails, visitors can retry. Tests use `timeline-sample.json` as a local fixture.
 
 ## Verify and build
 
@@ -24,9 +24,9 @@ npm run preview
 
 `npm test` runs `npm run build` first, which type-checks and exports the static site to `dist`. The Node tests cover snapshot cleanup, filters, metric parsing, sorting, locale detection, localized formatting, featured artwork selection across time zones, direct timeline fetching, and the built policy files. `npm run preview` serves the export at the local address printed in the terminal.
 
-## Deploy to Cloudflare Pages
+## Deploy with Gymbag
 
-Use `npm run build` as the build command and `dist` as the output directory. Deploy the complete contents of `dist`, including `_headers`, which applies the image usage opt-outs to all static responses. This site requires no Workers, Pages Functions, API keys, or environment variables.
+Use [Docker Compose](../README.md#docker-compose) to serve the static export and API together. The standalone preview only serves static files.
 
 ## Browsing posts
 

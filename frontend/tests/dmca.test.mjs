@@ -112,11 +112,11 @@ test('removal dialog with mocked fetch', async t => {
     await act(() => { submit(); submit() })
     assert.equal(fetch.mock.callCount(), 1)
     const [url, options] = fetch.mock.calls[0].arguments
-    assert.equal(DMCA_ENDPOINT, 'https://fanart.xiaoyuan151.top/api/dmca')
+    assert.equal(DMCA_ENDPOINT, '/api/dmca')
     assert.equal(url, DMCA_ENDPOINT)
     assert.equal(options.method, 'POST')
     assert.deepEqual(options.headers, { 'Content-Type': 'application/json' })
-    assert.deepEqual(JSON.parse(options.body), { ...fields, statement })
+    assert.deepEqual(JSON.parse(options.body), { ...fields, statement, artwork_id: entry.id })
     assert.equal(get('form').getAttribute('aria-busy'), 'true')
     assert.equal(get('[type=submit]').textContent, r.submitting)
     assert.ok([...document.querySelectorAll('form input, form textarea, form button')].every(el => el.disabled))

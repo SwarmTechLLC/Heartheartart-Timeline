@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Timeline } from './archive'
 import { readSnapshot, type Snapshot } from './timeline.ts'
 
-export const TIMELINE_URL = process.env.NEXT_PUBLIC_HHA_TIMELINE_URL || process.env.NEXT_PUBLIC_TIMELINE_URL || 'https://fanart.xiaoyuan151.top/timeline.json'
+export const TIMELINE_URL = '/api/timeline'
 const interval = 60_000
 
 export async function fetchSnapshot(signal: AbortSignal, previous?: Snapshot) {
